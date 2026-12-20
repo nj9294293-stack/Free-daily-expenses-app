@@ -1,0 +1,6 @@
+{
+  "name": "Hisab",
+  "description": "Premium daily & monthly expense tracker with INR formatting, budget rings, analytics charts, timeline accordion, and CSV/JSON backup.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,30 @@
+<resources>
+    <string name="app_name">Hisab</string>
+    <string name="app_tagline">Har Din Ka Complete Hisab</string>
+    <string name="cd_add_expense">Add new expense</string>
+    <string name="cd_prev_month">Previous month</string>
+    <string name="cd_next_month">Next month</string>
+    <string name="cd_toggle_theme">Toggle dark or light theme</string>
+    <string name="cd_edit_budget">Edit monthly budget</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="cd_empty_ledger">Empty expense ledger illustration</string>
+    <string name="cd_edit_expense">Edit expense</string>
+    <string name="cd_duplicate_expense">Duplicate expense</string>
+    <string name="cd_delete_expense">Delete expense</string>
+    <string name="action_save">Save Expense</string>
+    <string name="action_update">Update Expense</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_load_sample">Load Sample Data</string>
+    <string name="action_clear_all">Clear All Data</string>
+    <string name="action_export_csv">Export CSV (Excel)</string>
+    <string name="hint_note">Kahan aur kis cheez par kharch hua</string>
+    <string name="hint_search">Search notes, categories, or amount…</string>
+    <string name="empty_title">No hisab recorded yet</string>
+    <string name="empty_subtitle">Add your first daily expense or load realistic sample data to explore your dashboard.</string>
+    <string name="clear_dialog_title">Clear all expenses?</string>
+    <string name="clear_dialog_message">This will permanently remove all recorded expenses from this device. Export a JSON backup first if you want to keep a copy.</string>
+    <string name="budget_dialog_title">Set Monthly Budget</string>
+    <string name="new_category_title">New Category</string>
+    <string name="error_invalid_amount">Enter a valid amount greater than ₹0</string>
+    <string name="error_empty_category">Enter a category name</string>
+</resources>
