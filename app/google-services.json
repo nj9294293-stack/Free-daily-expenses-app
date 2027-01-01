@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "104735877450",
+    "project_id": "family-hisaab-c35b7",
+    "storage_bucket": "family-hisaab-c35b7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:104735877450:android:6cbcc73aff6a6e2b4679b3",
+        "android_client_info": {
+          "package_name": "com.aistudio.hisab.kxmpzq"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "104735877450-lbdjrev1otkn0daiarhln40aa092qr5c.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.hisab.kxmpzq",
+            "certificate_hash": "2923327d092176a24e50c9cdae10be78a1367dfa"
+          }
+        },
+        {
+          "client_id": "104735877450-v25i5419hgi1t9h583rodbepfr4haaha.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD8-1J_4tE1qy_cSSfH-1Rn7YmAhmpUYaA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "104735877450-v25i5419hgi1t9h583rodbepfr4haaha.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
