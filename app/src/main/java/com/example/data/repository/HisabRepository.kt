@@ -58,11 +58,17 @@ class HisabRepository(private val dao: HisabDao) {
     }
 
     suspend fun restoreSingleExpense(expense: ExpenseEntity) = withContext(Dispatchers.IO) {
-        dao.insertExpense(expense)
+        val now = System.currentTimeMillis()
+        val existing = dao.getExpenseBySyncId(expense.syncId)
+        if (existing != null) {
+            dao.restoreExpenseById(existing.id, updatedAt = now)
+        } else {
+            dao.insertExpense(expense.copy(isDeleted = false, updatedAt = now))
+        }
     }
 
     suspend fun deleteExpense(id: Long) = withContext(Dispatchers.IO) {
-        dao.deleteExpenseById(id)
+        dao.softDeleteExpenseById(id, updatedAt = System.currentTimeMillis())
     }
 
     suspend fun duplicateExpense(expense: ExpenseEntity): Long = withContext(Dispatchers.IO) {
@@ -70,9 +76,11 @@ class HisabRepository(private val dao: HisabDao) {
         dao.insertExpense(
             expense.copy(
                 id = 0,
+                syncId = UUID.randomUUID().toString(),
                 dateIso = DateUtils.todayIso(),
                 createdAt = now,
-                updatedAt = now
+                updatedAt = now,
+                isDeleted = false
             )
         )
     }
@@ -224,6 +232,7 @@ class HisabRepository(private val dao: HisabDao) {
             put("expenses", JSONArray().apply {
                 expensesList.forEach { e ->
                     put(JSONObject().apply {
+                        put("syncId", e.syncId)
                         put("amount", e.amount)
                         put("categoryId", e.categoryId)
                         put("paymentMode", e.paymentMode)
@@ -281,16 +290,20 @@ class HisabRepository(private val dao: HisabDao) {
                     val dateIso = obj.optString("dateIso").takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) }
                         ?: DateUtils.todayIso()
                     val now = System.currentTimeMillis()
+                    val syncId = obj.optString("syncId").takeIf { it.isNotBlank() }
+                        ?: UUID.randomUUID().toString()
                     add(
                         ExpenseEntity(
                             id = 0,
+                            syncId = syncId,
                             amount = amount,
                             categoryId = obj.optString("categoryId", "misc"),
                             paymentMode = obj.optString("paymentMode", PaymentMode.UPI.id),
                             dateIso = dateIso,
                             note = obj.optString("note", ""),
                             createdAt = obj.optLong("createdAt", now),
-                            updatedAt = obj.optLong("updatedAt", now)
+                            updatedAt = obj.optLong("updatedAt", now),
+                            isDeleted = false
                         )
                     )
                 }

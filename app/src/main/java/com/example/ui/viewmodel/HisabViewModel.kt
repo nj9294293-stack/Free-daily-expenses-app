@@ -1,5 +1,6 @@
 package com.example.ui.viewmodel
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -10,6 +11,9 @@ import com.example.data.model.PaymentMode
 import com.example.data.model.ThemePreference
 import com.example.data.preferences.ThemePreferences
 import com.example.data.repository.HisabRepository
+import com.example.data.sync.AuthManager
+import com.example.data.sync.SignInResult
+import com.example.data.sync.SyncManager
 import com.example.util.DateUtils
 import com.example.util.InrFormatter
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -112,9 +116,22 @@ data class HisabUiState(
     val isLoading: Boolean = true
 )
 
+data class FamilySyncUiState(
+    val isSignedIn: Boolean = false,
+    val userEmail: String? = null,
+    val familyId: String? = null,
+    val lastSyncedAt: Long? = null,
+    val isAuthBusy: Boolean = false,
+    val isSyncBusy: Boolean = false,
+    val statusMessage: String? = null,
+    val isError: Boolean = false
+)
+
 class HisabViewModel(
     private val repository: HisabRepository,
-    private val themePreferences: ThemePreferences
+    private val themePreferences: ThemePreferences,
+    private val authManager: AuthManager,
+    private val syncManager: SyncManager
 ) : ViewModel() {
 
     private val _selectedYearMonth = MutableStateFlow(DateUtils.currentYearMonth())
@@ -170,9 +187,180 @@ class HisabViewModel(
         initialValue = HisabUiState()
     )
 
+    private val _syncTransient = MutableStateFlow(SyncTransientState())
+
+    private data class SyncTransientState(
+        val isAuthBusy: Boolean = false,
+        val isSyncBusy: Boolean = false,
+        val statusMessage: String? = null,
+        val isError: Boolean = false
+    )
+
+    val familySyncState: StateFlow<FamilySyncUiState> = combine(
+        authManager.currentUser,
+        themePreferences.familyId,
+        themePreferences.lastSyncedAt,
+        _syncTransient
+    ) { user, familyId, lastSyncedAt, transient ->
+        FamilySyncUiState(
+            isSignedIn = user != null,
+            userEmail = user?.email,
+            familyId = familyId,
+            lastSyncedAt = lastSyncedAt,
+            isAuthBusy = transient.isAuthBusy,
+            isSyncBusy = transient.isSyncBusy,
+            statusMessage = transient.statusMessage,
+            isError = transient.isError
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = FamilySyncUiState()
+    )
+
     init {
         viewModelScope.launch {
             repository.ensureDefaultCategories()
+        }
+    }
+
+    override fun onCleared() {
+        authManager.release()
+        super.onCleared()
+    }
+
+    // ---- Family Cloud Sync ----
+    fun signInWithGoogle(uiContext: Context) {
+        viewModelScope.launch {
+            _syncTransient.update { it.copy(isAuthBusy = true, statusMessage = null, isError = false) }
+            when (val result = authManager.signInWithGoogle(uiContext)) {
+                is SignInResult.Success -> {
+                    _syncTransient.update {
+                        it.copy(
+                            isAuthBusy = false,
+                            statusMessage = "Signed in as ${result.user.email ?: "Google user"}",
+                            isError = false
+                        )
+                    }
+                    _snackbarEvents.emit(SnackbarEvent("Signed in to Google"))
+                }
+                is SignInResult.Cancelled -> {
+                    _syncTransient.update { it.copy(isAuthBusy = false) }
+                }
+                is SignInResult.Error -> {
+                    _syncTransient.update {
+                        it.copy(isAuthBusy = false, statusMessage = result.message, isError = true)
+                    }
+                }
+            }
+        }
+    }
+
+    fun signOutGoogle() {
+        viewModelScope.launch {
+            _syncTransient.update { it.copy(isAuthBusy = true, statusMessage = null, isError = false) }
+            authManager.signOut()
+            _syncTransient.update { it.copy(isAuthBusy = false, statusMessage = "Signed out", isError = false) }
+            _snackbarEvents.emit(SnackbarEvent("Signed out"))
+        }
+    }
+
+    fun createFamily() {
+        viewModelScope.launch {
+            _syncTransient.update { it.copy(isSyncBusy = true, statusMessage = null, isError = false) }
+            syncManager.createFamily()
+                .onSuccess { familyId ->
+                    themePreferences.setFamilyId(familyId)
+                    _syncTransient.update {
+                        it.copy(
+                            isSyncBusy = false,
+                            statusMessage = "Family created! Share code $familyId with your second phone.",
+                            isError = false
+                        )
+                    }
+                    _snackbarEvents.emit(SnackbarEvent("Family $familyId created"))
+                }
+                .onFailure { err ->
+                    _syncTransient.update {
+                        it.copy(
+                            isSyncBusy = false,
+                            statusMessage = err.localizedMessage ?: "Failed to create family.",
+                            isError = true
+                        )
+                    }
+                }
+        }
+    }
+
+    fun joinFamily(rawFamilyId: String) {
+        viewModelScope.launch {
+            _syncTransient.update { it.copy(isSyncBusy = true, statusMessage = null, isError = false) }
+            syncManager.joinFamily(rawFamilyId)
+                .onSuccess { familyId ->
+                    themePreferences.setFamilyId(familyId)
+                    _syncTransient.update {
+                        it.copy(
+                            isSyncBusy = false,
+                            statusMessage = "Joined family $familyId. Tap Sync Now to merge expenses.",
+                            isError = false
+                        )
+                    }
+                    _snackbarEvents.emit(SnackbarEvent("Joined family $familyId"))
+                }
+                .onFailure { err ->
+                    _syncTransient.update {
+                        it.copy(
+                            isSyncBusy = false,
+                            statusMessage = err.localizedMessage ?: "Failed to join family.",
+                            isError = true
+                        )
+                    }
+                }
+        }
+    }
+
+    fun syncNow() {
+        val currentFamilyId = familySyncState.value.familyId
+        if (currentFamilyId.isNullOrBlank()) {
+            _syncTransient.update {
+                it.copy(statusMessage = "Create or join a family first.", isError = true)
+            }
+            return
+        }
+        viewModelScope.launch {
+            _syncTransient.update { it.copy(isSyncBusy = true, statusMessage = null, isError = false) }
+            syncManager.syncNow(currentFamilyId)
+                .onSuccess { summary ->
+                    themePreferences.setLastSyncedAt(summary.syncedAt)
+                    _syncTransient.update {
+                        it.copy(
+                            isSyncBusy = false,
+                            statusMessage = "Synced! Pushed ${summary.pushedCount}, pulled ${summary.pulledCount}.",
+                            isError = false
+                        )
+                    }
+                    _snackbarEvents.emit(
+                        SnackbarEvent("Synced (${summary.pushedCount} up, ${summary.pulledCount} down)")
+                    )
+                }
+                .onFailure { err ->
+                    _syncTransient.update {
+                        it.copy(
+                            isSyncBusy = false,
+                            statusMessage = err.localizedMessage ?: "Sync failed. Check connection & rules.",
+                            isError = true
+                        )
+                    }
+                }
+        }
+    }
+
+    fun leaveFamily() {
+        viewModelScope.launch {
+            themePreferences.clearFamilySync()
+            _syncTransient.update {
+                it.copy(statusMessage = "Disconnected from family sync. Local data kept safe.", isError = false)
+            }
         }
     }
 
@@ -576,11 +764,13 @@ class HisabViewModel(
 
     class Factory(
         private val repository: HisabRepository,
-        private val themePreferences: ThemePreferences
+        private val themePreferences: ThemePreferences,
+        private val authManager: AuthManager,
+        private val syncManager: SyncManager
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return HisabViewModel(repository, themePreferences) as T
+            return HisabViewModel(repository, themePreferences, authManager, syncManager) as T
         }
     }
 }

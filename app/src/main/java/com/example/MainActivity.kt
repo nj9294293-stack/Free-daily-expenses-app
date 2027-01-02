@@ -74,6 +74,8 @@ import com.example.data.local.HisabDatabase
 import com.example.data.model.ThemePreference
 import com.example.data.preferences.ThemePreferences
 import com.example.data.repository.HisabRepository
+import com.example.data.sync.AuthManager
+import com.example.data.sync.SyncManager
 import com.example.ui.components.AddExpenseBottomSheet
 import com.example.ui.components.BudgetEditorDialog
 import com.example.ui.components.MonthSelectorHeader
@@ -98,7 +100,9 @@ class MainActivity : ComponentActivity() {
         val db = HisabDatabase.getInstance(applicationContext)
         val repository = HisabRepository(db.hisabDao())
         val themePreferences = ThemePreferences(applicationContext)
-        val factory = HisabViewModel.Factory(repository, themePreferences)
+        val authManager = AuthManager(applicationContext)
+        val syncManager = SyncManager(db.hisabDao())
+        val factory = HisabViewModel.Factory(repository, themePreferences, authManager, syncManager)
 
         setContent {
             val viewModel: HisabViewModel = viewModel(factory = factory)
@@ -126,6 +130,7 @@ private fun HisabAppRoot(
     isDark: Boolean
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val syncState by viewModel.familySyncState.collectAsStateWithLifecycle()
     val currentTab by viewModel.currentTab.collectAsStateWithLifecycle()
     val showExpenseSheet by viewModel.showExpenseSheet.collectAsStateWithLifecycle()
     val editingExpense by viewModel.editingExpense.collectAsStateWithLifecycle()
@@ -422,6 +427,14 @@ private fun HisabAppRoot(
 
                                 AppTab.BACKUP -> BackupSettingsScreen(
                                     state = state,
+                                    syncState = syncState,
+                                    onSignInGoogle = { viewModel.signInWithGoogle(context) },
+                                    onSignOutGoogle = { viewModel.signOutGoogle() },
+                                    onCreateFamily = { viewModel.createFamily() },
+                                    onJoinFamily = { viewModel.joinFamily(it) },
+                                    onSyncNow = { viewModel.syncNow() },
+                                    onLeaveFamily = { viewModel.leaveFamily() },
+                                    onFamilyCodeCopied = { viewModel.notifyExportSuccess("Family ID copied") },
                                     onSelectTheme = { viewModel.setThemePreference(it) },
                                     onEditBudget = { viewModel.openBudgetDialog() },
                                     onExportCsv = {
