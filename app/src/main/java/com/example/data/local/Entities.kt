@@ -1,7 +1,9 @@
 package com.example.data.local
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
+import java.util.UUID
 
 @Entity(tableName = "categories")
 data class CategoryEntity(
@@ -13,7 +15,10 @@ data class CategoryEntity(
     val sortOrder: Int = 0
 )
 
-@Entity(tableName = "expenses")
+@Entity(
+    tableName = "expenses",
+    indices = [Index(value = ["syncId"], unique = true)]
+)
 data class ExpenseEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val amount: Double,
@@ -22,7 +27,9 @@ data class ExpenseEntity(
     val dateIso: String,
     val note: String,
     val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    val syncId: String = UUID.randomUUID().toString(),
+    val isDeleted: Boolean = false
 )
 
 @Entity(tableName = "monthly_budgets")
